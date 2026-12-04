@@ -134,7 +134,7 @@
     .w-10 { width: 2.5rem; }
     .w-11 { width: 2.75rem; }
     .w-12 { width: 3rem; }
-    .w-\[86px\] { width: 86px; }
+    .w-\[94px\] { width: 94px; }
     .w-\[92vw\] { width: 92vw; }
     .w-auto { width: auto; }
     .w-full { width: 100%; }
@@ -1637,24 +1637,24 @@
                       </div>
 
                       <div class="flex items-start gap-2.5">
-                        <span style="${routeBadgeStyle}" class="inline-flex items-center justify-center gap-1.5 w-[86px] shrink-0 py-1 px-2 rounded-lg border text-[11px] font-bold tracking-wide uppercase ${routeHl ? '' : 'bg-slate-800/80 border-slate-600/70 text-slate-300'}">
+                        <span style="${routeBadgeStyle}" class="inline-flex items-center justify-center gap-1.5 w-[94px] shrink-0 py-1 px-2 rounded-lg border text-xs font-bold tracking-wide uppercase ${routeHl ? '' : 'bg-slate-800/80 border-slate-600/70 text-slate-300'}">
                           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                             <circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5" fill="currentColor"/><path d="M8 18.5 C15 18.5 9 5.5 16 5.5"/>
                           </svg>
                           <span>Trasa</span>
                         </span>
-                        <p class="text-sm font-medium leading-snug break-words flex-1 pt-0.5" style="color:${routeHl ? hlColor : '#E2E8F0'}">${escapeHtml(formatFlightRouteTask(f))}</p>
+                        <p class="text-base font-medium leading-snug break-words flex-1 pt-0.5" style="color:${routeHl ? hlColor : '#E2E8F0'}">${escapeHtml(formatFlightRouteTask(f))}</p>
                       </div>
 
                       <div class="flex items-start gap-2.5 pt-1.5 border-t border-slate-700/50">
-                        <span style="${crewBadgeStyle}" class="inline-flex items-center justify-center gap-1.5 w-[86px] shrink-0 py-1 px-2 rounded-lg border text-[11px] font-bold tracking-wide uppercase ${crewHl ? '' : 'bg-slate-800/80 border-slate-600/70 text-slate-300'}">
+                        <span style="${crewBadgeStyle}" class="inline-flex items-center justify-center gap-1.5 w-[94px] shrink-0 py-1 px-2 rounded-lg border text-xs font-bold tracking-wide uppercase ${crewHl ? '' : 'bg-slate-800/80 border-slate-600/70 text-slate-300'}">
                           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M1 9.5 L8.8 10.5 C9.3 9.2 10.5 8.5 12 8.5 C13.5 8.5 14.7 9.2 15.2 10.5 L23 9.5 L21.4 12 L15.4 12.6 L20 14.2 L18.4 15.8 L14.5 14.8 C13.9 15.6 13 16 12 16 C11 16 10.1 15.6 9.5 14.8 L5.6 15.8 L4 14.2 L8.6 12.6 L2.6 12 Z"/>
                           </svg>
                           <span>Załoga</span>
                         </span>
                         <div class="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                          <span class="text-sm font-semibold break-words" style="color:${crewHl ? hlColor : '#FFFFFF'}">${escapeHtml((f.crew || '').trim() || '–')}</span>
+                          <span class="text-base font-semibold leading-snug break-words" style="color:${crewHl ? hlColor : '#FFFFFF'}">${escapeHtml((f.crew || '').trim() || '–')}</span>
                           <div class="flex items-center gap-1.5 shrink-0">
                             ${hasChanges ? `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full" style="background:${hlColor}26;color:${hlColor};border:1px solid ${hlColor}66">Zmiana</span>` : ''}
                             <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-600/70 text-sky-300">✎ Edytuj</span>
@@ -2508,7 +2508,7 @@ Zasady:
     }
 
     // -----------------------------------------------------------------------
-    // GENERATOR GRAFIKI 1080x1920 PX (HTML5 CANVAS 2D Z CACHE TŁA)
+    // GENERATOR GRAFIKI 1080x1920 PX (HTML5 CANVAS 2D Z DYNAMICZNYM AUTO-FIT)
     // -----------------------------------------------------------------------
     function getCachedBackgroundCanvas(W, H) {
       if (bgCacheCanvas) return bgCacheCanvas;
@@ -2542,6 +2542,59 @@ Zasady:
       return c;
     }
 
+    /**
+     * Automatycznie dopasowuje skalę czcionek, paddingów i odstępów kart lotów tak,
+     * aby cała zawartość zmieściła się na jednej stronie 9:16 bez ucinania.
+     * Etap 1: pełna czytelność (100%) dla 1–4 lotów.
+     * Etap 2: delikatne ścieśnienie paddingów i przerw przy lekkim przepełnieniu.
+     * Etap 3: stopniowe, jednoczesne zmniejszanie czcionek, paddingów i odstępów aż do pełnego zmieszczenia.
+     */
+    function computeAutoFitLayout(ctx, appState, contentW, availableH, showDayDividers) {
+      let scale = 1.0;
+      let spacingScale = 1.0;
+      let layout = computeLayout(ctx, appState, contentW, showDayDividers, scale, spacingScale);
+
+      if (layout.totalHeight <= availableH) {
+        return { scale, spacingScale, layout };
+      }
+
+      // Etap 2: najpierw delikatnie zmniejszamy same paddingi i odstępy (zachowując 100% czcionki)
+      for (let sp = 0.94; sp >= 0.78; sp = +(sp - 0.04).toFixed(2)) {
+        const candidate = computeLayout(ctx, appState, contentW, showDayDividers, 1.0, sp);
+        layout = candidate;
+        spacingScale = sp;
+        if (candidate.totalHeight <= availableH) {
+          return { scale: 1.0, spacingScale, layout };
+        }
+      }
+
+      // Etap 3: stopniowe zmniejszanie czcionek (nagłówek, trasa, załoga), paddingów oraz odstępów
+      for (let s = 0.99; s >= 0.24; s = +(s - 0.01).toFixed(2)) {
+        const sp = Math.max(0.46, +(0.78 - (1.0 - s) * 0.48).toFixed(3));
+        const candidate = computeLayout(ctx, appState, contentW, showDayDividers, s, sp);
+        scale = s;
+        spacingScale = sp;
+        layout = candidate;
+        if (candidate.totalHeight <= availableH) {
+          return { scale, spacingScale, layout };
+        }
+      }
+
+      // Etap 4: awaryjne dodatkowe skompresowanie dla ekstremalnie dużej liczby lotów
+      for (let s = 0.23; s >= 0.16; s = +(s - 0.01).toFixed(2)) {
+        const sp = Math.max(0.32, +(0.46 - (0.24 - s) * 1.4).toFixed(3));
+        const candidate = computeLayout(ctx, appState, contentW, showDayDividers, s, sp);
+        scale = s;
+        spacingScale = sp;
+        layout = candidate;
+        if (candidate.totalHeight <= availableH) {
+          return { scale, spacingScale, layout };
+        }
+      }
+
+      return { scale, spacingScale, layout };
+    }
+
     function renderCanvas() {
       const canvas = $('scheduleCanvas');
       if (!canvas) return;
@@ -2571,14 +2624,9 @@ Zasady:
 
       const showDayDividers = state.days.length > 1 || state.showSingleDayHeader;
       const contentTopY = headerY + 152;
-      const availableH = H - contentTopY - 54;
+      const availableH = H - contentTopY - 48;
 
-      let scale = 1.0;
-      let layout = computeLayout(ctx, state, contentW, showDayDividers, scale);
-      while (layout.totalHeight > availableH && scale > 0.54) {
-        scale = Math.max(0.54, +(scale - 0.02).toFixed(2));
-        layout = computeLayout(ctx, state, contentW, showDayDividers, scale);
-      }
+      const { scale, layout } = computeAutoFitLayout(ctx, state, contentW, availableH, showDayDividers);
 
       $('canvasScaleBadge').textContent = `${Math.round(scale * 100)}%`;
 
@@ -2594,10 +2642,10 @@ Zasady:
           ctx.fillText(block.label, marginX, midY, maxLabelW);
 
           const measuredW = Math.min(ctx.measureText(block.label).width, maxLabelW);
-          const lineX = marginX + measuredW + 20;
+          const lineX = marginX + measuredW + Math.max(12, Math.round(20 * scale));
           if (lineX < W - marginX - 10) {
             ctx.strokeStyle = block.color;
-            ctx.lineWidth = Math.max(2.5, 3.5 * scale);
+            ctx.lineWidth = Math.max(2, 3.5 * scale);
             ctx.beginPath();
             ctx.moveTo(lineX, midY);
             ctx.lineTo(W - marginX, midY);
@@ -2622,41 +2670,44 @@ Zasady:
           cursorY += block.headerHeight;
 
           block.items.forEach(st => {
-            const r = Math.round(12 * scale);
-            drawInfoCircleVector(ctx, marginX + r + 2, cursorY + r + 4, r, '#E2E8F0', 2);
+            const r = Math.max(6, Math.round(12 * scale));
+            drawInfoCircleVector(ctx, marginX + r + 2, cursorY + Math.round(block.itemFontSize * 0.55), r, '#E2E8F0', Math.max(1.4, 2 * scale));
             ctx.fillStyle = '#F8FAFC';
             ctx.font = `500 ${block.itemFontSize}px ${CANVAS_FONT_STACK}`;
-            ctx.fillText(st, marginX + r * 2 + 18, cursorY + 2, contentW - (r * 2 + 22));
+            ctx.fillText(st, marginX + r * 2 + Math.max(10, Math.round(18 * scale)), cursorY + 1, contentW - (r * 2 + Math.max(14, Math.round(22 * scale))));
             cursorY += block.itemHeight;
           });
         }
       });
     }
 
-    function computeLayout(ctx, appState, contentW, showDayDividers, scale) {
+    function computeLayout(ctx, appState, contentW, showDayDividers, scale, spacingScale = 1.0) {
       const blocks = [];
       let totalHeight = 0;
 
-      const cardGap = Math.round(20 * scale);
-      const dayGapTop = Math.round(26 * scale);
-      const dayHeaderH = Math.round(50 * scale);
-      const dayGapBottom = Math.round(16 * scale);
+      // Dynamiczne odstępy i paddingi skalowane wraz ze wzrostem liczby kart
+      const cardGap = Math.max(5, Math.round(22 * scale * spacingScale));
+      const dayGapTop = Math.max(7, Math.round(26 * scale * spacingScale));
+      const dayHeaderH = Math.max(18, Math.round(48 * scale));
+      const dayGapBottom = Math.max(4, Math.round(16 * scale * spacingScale));
 
-      const padX = Math.round(28 * scale);
-      const padTop = Math.round(20 * scale);
-      const padBottom = Math.round(20 * scale);
-      const stripeW = Math.round(18 * scale);
-      const topRowH = Math.round(54 * scale);
-      const dividerGap = Math.round(12 * scale);
-      const bodyFontSize = Math.round(27 * scale);
-      const lineH = Math.round(37 * scale);
-      const badgeW = Math.round(138 * scale);
-      const badgeH = Math.round(34 * scale);
-      const badgeGap = Math.round(16 * scale);
-      const rowGap = Math.round(14 * scale);
+      const padX = Math.max(12, Math.round(28 * scale));
+      const padTop = Math.max(5, Math.round(22 * scale * spacingScale));
+      const padBottom = Math.max(5, Math.round(22 * scale * spacingScale));
+      const stripeW = Math.max(7, Math.round(18 * scale));
+      const topRowH = Math.max(18, Math.round(54 * scale));
+      const dividerGap = Math.max(3, Math.round(13 * scale * spacingScale));
+
+      // Powiększone domyślne czcionki pól TRASA i ZAŁOGA oraz ich etykiet (wyraźne przy 1–4 lotach)
+      const bodyFontSize = Math.max(10, Math.round(34 * scale));
+      const lineH = Math.max(13, Math.round(45 * scale));
+      const badgeW = Math.max(66, Math.round(160 * scale));
+      const badgeH = Math.max(15, Math.round(40 * scale));
+      const badgeGap = Math.max(8, Math.round(18 * scale));
+      const rowGap = Math.max(4, Math.round(16 * scale * spacingScale));
 
       const textStartX = stripeW + padX + badgeW + badgeGap;
-      const maxTextW = contentW - textStartX - padX;
+      const maxTextW = Math.max(140, contentW - textStartX - padX);
       const totalDays = appState.days.length;
 
       appState.days.forEach((day, dIdx) => {
@@ -2668,7 +2719,7 @@ Zasady:
             type: 'dayHeader',
             label: formatDayHeaderCanvas(day.date),
             color: dayAccent,
-            fontSize: Math.round(30 * scale),
+            fontSize: Math.max(13, Math.round(30 * scale)),
             topGap,
             height: dayHeaderH,
             bottomGap: dayGapBottom
@@ -2676,7 +2727,8 @@ Zasady:
           totalHeight += topGap + dayHeaderH + dayGapBottom;
         }
 
-        day.flights.forEach(f => {
+        const fCount = day.flights.length;
+        day.flights.forEach((f, fIdx) => {
           ctx.font = `500 ${bodyFontSize}px ${CANVAS_FONT_STACK}`;
           const wrappedDescLines = wrapCanvasText(ctx, formatFlightRouteTask(f), maxTextW);
 
@@ -2686,13 +2738,14 @@ Zasady:
           const routeBlockH = Math.max(badgeH, wrappedDescLines.length * lineH);
           const crewBlockH = Math.max(badgeH, wrappedCrewLines.length * lineH);
           const cardH = padTop + topRowH + dividerGap * 2 + routeBlockH + rowGap + crewBlockH + padBottom;
+          const gapAfter = fIdx < fCount - 1 ? cardGap : 0;
 
           blocks.push({
             type: 'card',
             flight: f,
             dayColor: dayAccent,
             height: cardH,
-            gapAfter: cardGap,
+            gapAfter,
             padX,
             padTop,
             stripeW,
@@ -2708,16 +2761,16 @@ Zasady:
             wrappedDescLines,
             wrappedCrewLines
           });
-          totalHeight += cardH + cardGap;
+          totalHeight += cardH + gapAfter;
         });
       });
 
       if (appState.statuses && appState.statuses.length > 0) {
-        const topGap = Math.round(24 * scale);
-        const headerFontSize = Math.round(26 * scale);
-        const headerHeight = Math.round(42 * scale);
-        const itemFontSize = Math.round(26 * scale);
-        const itemHeight = Math.round(40 * scale);
+        const topGap = Math.max(8, Math.round(24 * scale * spacingScale));
+        const headerFontSize = Math.max(12, Math.round(26 * scale));
+        const headerHeight = Math.max(18, Math.round(42 * scale));
+        const itemFontSize = Math.max(12, Math.round(26 * scale));
+        const itemHeight = Math.max(16, Math.round(38 * scale * Math.max(0.7, spacingScale)));
         blocks.push({ type: 'statuses', topGap, headerFontSize, headerHeight, itemFontSize, itemHeight, items: appState.statuses });
         totalHeight += topGap + headerHeight + appState.statuses.length * itemHeight;
       }
@@ -2732,11 +2785,11 @@ Zasady:
       const accent = (hlColor && t.card) ? hlColor : b.dayColor;
 
       ctx.save();
-      roundRectPath(ctx, x, y, w, b.height, Math.round(22 * scale));
+      roundRectPath(ctx, x, y, w, b.height, Math.max(8, Math.round(22 * scale)));
       ctx.fillStyle = 'rgba(22, 34, 49, 0.88)';
       ctx.fill();
       ctx.strokeStyle = (hlColor && t.card) ? hexToRgba(hlColor, 0.65) : 'rgba(148, 163, 184, 0.28)';
-      ctx.lineWidth = (hlColor && t.card) ? 2.5 : 2;
+      ctx.lineWidth = (hlColor && t.card) ? Math.max(1.5, 2.5 * scale) : Math.max(1.2, 2 * scale);
       ctx.stroke();
       ctx.clip();
       ctx.fillStyle = accent;
@@ -2747,8 +2800,10 @@ Zasady:
       const leftX = x + b.stripeW + b.padX;
       const rightEdgeX = x + w - b.padX;
       const innerW = rightEdgeX - leftX;
-      let spFontSize = Math.round(44 * scale);
-      let timeFontSize = Math.round(40 * scale);
+      let spFontSize = Math.max(13, Math.round(44 * scale));
+      let timeFontSize = Math.max(12, Math.round(40 * scale));
+      const minSpFontSize = Math.max(10, Math.round(26 * scale));
+      const minTimeFontSize = Math.max(10, Math.round(22 * scale));
 
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
@@ -2760,8 +2815,8 @@ Zasady:
       const maxSpBlockW = Math.round(innerW * 0.58);
 
       ctx.font = `800 ${spFontSize}px ${CANVAS_FONT_STACK}`;
-      while (ctx.measureText('LOT ' + spFullText).width > maxSpBlockW && spFontSize > Math.round(26 * scale)) {
-        spFontSize -= 2;
+      while (ctx.measureText('LOT ' + spFullText).width > maxSpBlockW && spFontSize > minSpFontSize) {
+        spFontSize -= 1;
         ctx.font = `800 ${spFontSize}px ${CANVAS_FONT_STACK}`;
       }
 
@@ -2771,12 +2826,13 @@ Zasady:
       const totalSpW = ctx.measureText(spFullText).width;
 
       if (hlColor && t.sp) {
+        const spPad = Math.max(4, Math.round(10 * scale));
         ctx.save();
-        roundRectPath(ctx, curX - 10, topMidY - spFontSize * 0.62, totalSpW + 20, spFontSize * 1.24, 12);
+        roundRectPath(ctx, curX - spPad, topMidY - spFontSize * 0.62, totalSpW + spPad * 2, spFontSize * 1.24, Math.max(5, Math.round(12 * scale)));
         ctx.fillStyle = hexToRgba(hlColor, 0.16);
         ctx.fill();
         ctx.strokeStyle = hexToRgba(hlColor, 0.45);
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = Math.max(1, 1.5 * scale);
         ctx.stroke();
         ctx.restore();
       }
@@ -2791,29 +2847,30 @@ Zasady:
       const timeHl = Boolean(hlColor && t.time);
       const timeColor = timeHl ? hlColor : '#FFFFFF';
       const timeWeight = timeHl ? '800' : '600';
-      const maxTimeBlockW = Math.max(160, rightEdgeX - (curX + Math.round(26 * scale)));
+      const maxTimeBlockW = Math.max(Math.round(110 * scale), rightEdgeX - (curX + Math.max(10, Math.round(24 * scale))));
 
-      let clockR = Math.round(17 * scale);
-      let clockGap = Math.round(12 * scale);
+      let clockR = Math.max(6, Math.round(17 * scale));
+      let clockGap = Math.max(5, Math.round(12 * scale));
       ctx.font = `${timeWeight} ${timeFontSize}px ${CANVAS_FONT_STACK}`;
       let totalTimeBlockW = isDash ? ctx.measureText(timeStr).width : (clockR * 2 + clockGap + ctx.measureText(timeStr).width);
 
-      while (totalTimeBlockW > maxTimeBlockW && timeFontSize > Math.round(22 * scale)) {
-        timeFontSize -= 2;
-        clockR = Math.max(10, Math.round(timeFontSize * 0.42));
-        clockGap = Math.max(8, Math.round(timeFontSize * 0.30));
+      while (totalTimeBlockW > maxTimeBlockW && timeFontSize > minTimeFontSize) {
+        timeFontSize -= 1;
+        clockR = Math.max(5, Math.round(timeFontSize * 0.42));
+        clockGap = Math.max(4, Math.round(timeFontSize * 0.30));
         ctx.font = `${timeWeight} ${timeFontSize}px ${CANVAS_FONT_STACK}`;
         totalTimeBlockW = isDash ? ctx.measureText(timeStr).width : (clockR * 2 + clockGap + ctx.measureText(timeStr).width);
       }
 
       const timeStartX = rightEdgeX - totalTimeBlockW;
       if (timeHl) {
+        const tPad = Math.max(5, Math.round(14 * scale));
         ctx.save();
-        roundRectPath(ctx, timeStartX - 14, topMidY - timeFontSize * 0.68, totalTimeBlockW + 28, timeFontSize * 1.36, 12);
+        roundRectPath(ctx, timeStartX - tPad, topMidY - timeFontSize * 0.68, totalTimeBlockW + tPad * 2, timeFontSize * 1.36, Math.max(5, Math.round(12 * scale)));
         ctx.fillStyle = hexToRgba(hlColor, 0.16);
         ctx.fill();
         ctx.strokeStyle = hexToRgba(hlColor, 0.5);
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = Math.max(1, 1.5 * scale);
         ctx.stroke();
         ctx.restore();
       }
@@ -2836,21 +2893,26 @@ Zasady:
       ctx.lineTo(rightEdgeX, divY);
       ctx.stroke();
 
-      // Wiersz 1: TRASA oraz Wiersz 2: ZAŁOGA (rozdzielone, bez nachodzenia)
+      // Wiersz 1: TRASA oraz Wiersz 2: ZAŁOGA (wyrównane optycznie względem pierwszej linii tekstu)
       const routeTopY = divY + b.dividerGap;
       const crewTopY = routeTopY + b.routeBlockH + b.rowGap;
       const routeHl = Boolean(hlColor && t.route);
       const crewHl = Boolean(hlColor && t.crew);
       const textX = x + b.textStartX;
-      const textTopOffset = Math.max(0, Math.round((b.badgeH - b.bodyFontSize) * 0.45));
+      const firstLineBoxH = Math.max(b.badgeH, b.lineH);
+      const badgeTopOffset = Math.max(0, Math.round((firstLineBoxH - b.badgeH) * 0.5));
+      const textTopOffset = Math.max(0, Math.round((firstLineBoxH - b.bodyFontSize) * 0.48));
+      const hlPadX = Math.max(4, Math.round(8 * scale));
+      const hlPadY = Math.max(2, Math.round(4 * scale));
+      const hlRadius = Math.max(4, Math.round(8 * scale));
 
-      drawLabeledBadge(ctx, leftX, routeTopY, b.badgeW, b.badgeH, 'TRASA', 'route', routeHl ? hlColor : '', scale);
+      drawLabeledBadge(ctx, leftX, routeTopY + badgeTopOffset, b.badgeW, b.badgeH, 'TRASA', 'route', routeHl ? hlColor : '', scale);
       ctx.textBaseline = 'top';
       ctx.font = `${routeHl ? '700' : '500'} ${b.bodyFontSize}px ${CANVAS_FONT_STACK}`;
       b.wrappedDescLines.forEach((line, lIdx) => {
         const ly = routeTopY + textTopOffset + lIdx * b.lineH;
         if (routeHl) {
-          roundRectPath(ctx, textX - 8, ly - 3, ctx.measureText(line).width + 16, b.bodyFontSize + 10, 8);
+          roundRectPath(ctx, textX - hlPadX, ly - hlPadY, ctx.measureText(line).width + hlPadX * 2, b.bodyFontSize + hlPadY * 2 + 2, hlRadius);
           ctx.fillStyle = hexToRgba(hlColor, 0.15);
           ctx.fill();
         }
@@ -2866,13 +2928,13 @@ Zasady:
       ctx.lineTo(rightEdgeX, midSepY);
       ctx.stroke();
 
-      drawLabeledBadge(ctx, leftX, crewTopY, b.badgeW, b.badgeH, 'ZAŁOGA', 'crew', crewHl ? hlColor : '', scale);
+      drawLabeledBadge(ctx, leftX, crewTopY + badgeTopOffset, b.badgeW, b.badgeH, 'ZAŁOGA', 'crew', crewHl ? hlColor : '', scale);
       ctx.textBaseline = 'top';
       ctx.font = `${crewHl ? '700' : '600'} ${b.bodyFontSize}px ${CANVAS_FONT_STACK}`;
       b.wrappedCrewLines.forEach((line, lIdx) => {
         const ly = crewTopY + textTopOffset + lIdx * b.lineH;
         if (crewHl) {
-          roundRectPath(ctx, textX - 8, ly - 3, ctx.measureText(line).width + 16, b.bodyFontSize + 10, 8);
+          roundRectPath(ctx, textX - hlPadX, ly - hlPadY, ctx.measureText(line).width + hlPadX * 2, b.bodyFontSize + hlPadY * 2 + 2, hlRadius);
           ctx.fillStyle = hexToRgba(hlColor, 0.16);
           ctx.fill();
         }
@@ -2883,26 +2945,28 @@ Zasady:
 
     function drawLabeledBadge(ctx, x, y, w, h, label, iconType, hlColor, scale) {
       ctx.save();
-      roundRectPath(ctx, x, y, w, h, Math.round(9 * scale));
+      roundRectPath(ctx, x, y, w, h, Math.max(4, Math.round(10 * scale)));
       ctx.fillStyle = hlColor ? hexToRgba(hlColor, 0.18) : 'rgba(148, 163, 184, 0.10)';
       ctx.fill();
       ctx.strokeStyle = hlColor ? hexToRgba(hlColor, 0.65) : 'rgba(148, 163, 184, 0.28)';
-      ctx.lineWidth = Math.max(1.2, 1.5 * scale);
+      ctx.lineWidth = Math.max(1, 1.5 * scale);
       ctx.stroke();
 
       const fgColor = hlColor || '#CBD5E1';
-      const iconSize = Math.round(19 * scale);
-      const padLeft = Math.round(11 * scale);
+      const iconSize = Math.max(9, Math.round(21 * scale));
+      const padLeft = Math.max(5, Math.round(12 * scale));
+      const iconGap = Math.max(4, Math.round(9 * scale));
       const iconY = y + Math.round((h - iconSize) * 0.5);
 
       if (iconType === 'route') drawRoutePathVector(ctx, x + padLeft, iconY, iconSize, fgColor);
       else drawPilotWingsVector(ctx, x + padLeft, iconY, iconSize, fgColor);
 
       ctx.fillStyle = fgColor;
-      ctx.font = `700 ${Math.round(16 * scale)}px ${CANVAS_FONT_STACK}`;
+      ctx.font = `700 ${Math.max(8, Math.round(19 * scale))}px ${CANVAS_FONT_STACK}`;
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
-      ctx.fillText(label, x + padLeft + iconSize + Math.round(8 * scale), y + h * 0.52);
+      const maxLabelW = Math.max(20, w - padLeft * 2 - iconSize - iconGap);
+      ctx.fillText(label, x + padLeft + iconSize + iconGap, y + h * 0.52, maxLabelW);
       ctx.restore();
     }
 
@@ -2992,7 +3056,7 @@ Zasady:
     function drawClockVector(ctx, cx, cy, r, color) {
       ctx.save();
       ctx.strokeStyle = color;
-      ctx.lineWidth = Math.max(2.2, r * 0.17);
+      ctx.lineWidth = Math.max(1.5, r * 0.17);
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.stroke();
@@ -3008,7 +3072,7 @@ Zasady:
       ctx.save();
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
-      ctx.lineWidth = Math.max(1.8, size * 0.11);
+      ctx.lineWidth = Math.max(1.3, size * 0.11);
       ctx.lineCap = 'round';
       const r = size * 0.14;
       const sx = x + size * 0.22, sy = y + size * 0.78;
